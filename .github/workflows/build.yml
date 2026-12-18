@@ -43,8 +43,17 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Get-ChildItem installer\generated -Recurse -Filter '*.ps1' | ForEach-Object {
             $tokens = $null; $errors = $null
-            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors)
-            if ($errors.Count) { throw ($errors | Out-String) }
+            # Match the UTF-8 reader in the maintenance helper. Windows PowerShell
+            # otherwise interprets BOM-less Hebrew strings in the local code page.
+            $path = $_.FullName
+            $source = [IO.File]::ReadAllText($path, [Text.UTF8Encoding]::new($false, $true))
+            [void][System.Management.Automation.Language.Parser]::ParseInput($source, $path, [ref]$tokens, [ref]$errors)
+            if ($errors.Count) {
+              $details = $errors | ForEach-Object {
+                '{0}:{1}:{2} {3}' -f $path, $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Message
+              }
+              throw ($details -join [Environment]::NewLine)
+            }
           }
       - name: Compile standard Inno Setup installers
         shell: pwsh

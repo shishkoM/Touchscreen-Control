@@ -30,7 +30,9 @@ check('VID_1234&PID_5678' in (root/'Core/Source/test_device_action.py').read_tex
 workflow=(root/'.github/workflows/build.yml').read_text()
 check('runs-on: windows-2025' in workflow and 'ISCC.exe' in workflow,'real Windows installer compilation configured')
 check('permissions:\n  contents: read' in workflow,'read-only CI token')
-check('Parser]::ParseFile' in workflow,'Windows PowerShell syntax verification')
+check('[IO.File]::ReadAllText($path, [Text.UTF8Encoding]::new($false, $true))' in workflow
+      and 'Parser]::ParseInput($source, $path, [ref]$tokens, [ref]$errors)' in workflow
+      and 'if ($errors.Count)' in workflow, 'Windows PowerShell syntax verification with strict UTF-8 decoding')
 check('upload-artifact@v4' in workflow and 'path: dist/*' in workflow,'installer artifacts')
 for name in ('test_device_action','test_scheduler','test_dispatch','test_notifications'):
     check('python Core/Source/'+name+'.py' in workflow,'CI regression: '+name)

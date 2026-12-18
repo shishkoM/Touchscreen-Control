@@ -43,4 +43,4 @@ Generated executables and payloads are excluded from version control. The legacy
 
 ## Release gate
 
-See `TESTING.md`. Do not label the packaging candidate a production release until installation, removal, rollback, energy saver and physical HID operation have been verified on real Windows systems. No license has been chosen by the project owner. Keep the initial repository private until licensing, security review and distribution policy have been decided.
+See [TESTING.md](TESTING.md) for the remaining hardware tests. The installers are unsigned test builds. Installation, removal, rollback, energy saver and physical HID operation still need verification on real Windows systems. No license has been chosen by the project owner.
