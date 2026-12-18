@@ -1,0 +1,68 @@
+name: Build Windows installers
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native logic regression tests (mocked Windows APIs)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python Core/Source/test_device_action.py
+          python Core/Source/test_scheduler.py
+          python Core/Source/test_dispatch.py
+          python Core/Source/test_notifications.py
+      - name: Verify source package and installer contract
+        run: python installer/test_contract.py
+  windows-build:
+    needs: tests
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native code from source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $llvm = Join-Path $env:ProgramFiles 'LLVM\bin'
+          $env:Path = "$llvm;$env:Path"
+          python installer/prepare.py
+          if ($LASTEXITCODE) { throw 'Native build failed' }
+          python installer/test_contract.py --generated
+          if ($LASTEXITCODE) { throw 'Payload verification failed' }
+      - name: Validate PowerShell installation scripts without executing them
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-ChildItem installer\generated -Recurse -Filter '*.ps1' | ForEach-Object {
+            $tokens = $null; $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors)
+            if ($errors.Count) { throw ($errors | Out-String) }
+          }
+      - name: Compile standard Inno Setup installers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc)) { throw 'Inno Setup 6 is not installed on the runner' }
+          foreach ($arch in @('x64','arm64')) {
+            & $iscc "/DArch=$arch" installer\TouchscreenControl.iss
+            if ($LASTEXITCODE) { throw "Inno Setup compilation failed: $arch" }
+          }
+          $files = @(Get-ChildItem dist -Filter '*.exe')
+          if ($files.Count -ne 2) { throw 'Expected two installer executables' }
+          $files | ForEach-Object { "{0}  {1}" -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content dist\SHA256SUMS.txt -Encoding ascii
+      - name: Upload installers (CI candidates, not a certified hardware release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Touchscreen-Control-installers
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,6 @@
+Native Win32 source build
+========================
+Use installer/prepare.py from the repository root for standard packaging.
+The older build.py --output DIR command is available for reproducing the native
+launcher with LLVM 17.0.0; it is not the installation entry point.
+See README.md and TESTING.md for the CI and real hardware release gates.

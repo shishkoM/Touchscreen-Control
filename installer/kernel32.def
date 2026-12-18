@@ -1,0 +1,16 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess
+GetSystemDirectoryW
+CreatePipe
+SetHandleInformation
+CreateFileW
+WriteFile
+CreateProcessW
+CloseHandle
+WaitForSingleObject
+GetExitCodeProcess
+lstrlenW
+GetCommandLineW
+LocalFree
+SetDefaultDllDirectories
